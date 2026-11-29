@@ -294,6 +294,14 @@ export const toggleFavorite = async (req, res, next) => {
     const recipeId = req.params.id;
     const user = await User.findById(req.user._id);
 
+    if (!user) {
+      return res.status(404).json({ message: 'Không tìm thấy người dùng' });
+    }
+
+    if (!Array.isArray(user.favorites)) {
+      user.favorites = [];
+    }
+
     const isFavorited = user.favorites.some((id) => id.toString() === recipeId);
     if (isFavorited) {
       user.favorites = user.favorites.filter((id) => id.toString() !== recipeId);

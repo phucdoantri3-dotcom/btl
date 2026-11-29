@@ -18,6 +18,12 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
     role: { type: String, enum: ['member', 'admin'], default: 'member' },
+    favorites: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Recipe',
+      },
+    ],
   },
   { timestamps: true }
 );
