@@ -45,6 +45,7 @@ const seedData = async () => {
       {
         title: 'Trứng chiên cà chua kiểu truyền thống',
         description: 'Món ăn quốc dân nhanh gọn, đậm đà đưa cơm chỉ mất 10 phút chế biến.',
+        image: 'https://images.unsplash.com/photo-1525351484163-7529414342d8?w=800',
         categoryId: monChinh._id,
         authorId: member._id,
         cookTime: 10,
