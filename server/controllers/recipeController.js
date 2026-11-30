@@ -1,6 +1,7 @@
 import Recipe from '../models/Recipe.js';
 import Review from '../models/Review.js';
 import User from '../models/User.js';
+import { uploadToCloudinary } from '../middlewares/uploadMiddleware.js';
 
 export const getRecipes = async (req, res, next) => {
   try {
@@ -166,24 +167,41 @@ export const getMyRecipes = async (req, res, next) => {
   }
 };
 
+
 export const createRecipe = async (req, res, next) => {
   try {
-    const { title, description, categoryId, cookTime, difficulty, servings, ingredients, steps } =
-      req.body;
+    const {
+      title,
+      description,
+      categoryId,
+      cookTime,
+      difficulty,
+      servings,
+      ingredients,
+      steps,
+    } = req.body;
 
     if (!title || !description || !categoryId || !cookTime) {
-      return res.status(400).json({ message: 'Vui lòng điền đầy đủ thông tin bắt buộc' });
+      return res.status(400).json({
+        message: 'Vui lòng điền đầy đủ thông tin bắt buộc',
+      });
     }
 
     const parsedIngredients =
       typeof ingredients === 'string' ? JSON.parse(ingredients) : ingredients;
-    const parsedSteps = typeof steps === 'string' ? JSON.parse(steps) : steps;
+    const parsedSteps =
+      typeof steps === 'string' ? JSON.parse(steps) : steps;
 
     if (!Array.isArray(parsedIngredients) || parsedIngredients.length === 0) {
-      return res.status(400).json({ message: 'Vui lòng thêm ít nhất 1 nguyên liệu' });
+      return res.status(400).json({
+        message: 'Vui lòng thêm ít nhất 1 nguyên liệu',
+      });
     }
+
     if (!Array.isArray(parsedSteps) || parsedSteps.length === 0) {
-      return res.status(400).json({ message: 'Vui lòng thêm ít nhất 1 bước thực hiện' });
+      return res.status(400).json({
+        message: 'Vui lòng thêm ít nhất 1 bước thực hiện',
+      });
     }
 
     const formattedIngredients = parsedIngredients.map((item) => ({
@@ -198,7 +216,13 @@ export const createRecipe = async (req, res, next) => {
       instruction: step.instruction.trim(),
     }));
 
-    const imageUrl = req.file ? `/uploads/${req.file.filename}` : '/uploads/default-food.jpg';
+    // Upload ảnh lên Cloudinary
+    let imageUrl = '';
+
+    if (req.file) {
+      const uploadedImage = await uploadToCloudinary(req.file.buffer);
+      imageUrl = uploadedImage.secure_url;
+    }
 
     const recipe = await Recipe.create({
       title,
@@ -220,20 +244,37 @@ export const createRecipe = async (req, res, next) => {
   }
 };
 
+
+
 export const updateRecipe = async (req, res, next) => {
   try {
     const recipe = await Recipe.findById(req.params.id);
+
     if (!recipe) {
-      return res.status(404).json({ message: 'Không tìm thấy công thức' });
+      return res.status(404).json({
+        message: 'Không tìm thấy công thức',
+      });
     }
 
-    // Kiểm tra quyền sở hữu ở API
-    if (recipe.authorId.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Bạn chỉ có thể chỉnh sửa công thức của chính mình' });
+    if (
+      recipe.authorId.toString() !== req.user._id.toString() &&
+      req.user.role !== 'admin'
+    ) {
+      return res.status(403).json({
+        message: 'Bạn chỉ có thể chỉnh sửa công thức của chính mình',
+      });
     }
 
-    const { title, description, categoryId, cookTime, difficulty, servings, ingredients, steps } =
-      req.body;
+    const {
+      title,
+      description,
+      categoryId,
+      cookTime,
+      difficulty,
+      servings,
+      ingredients,
+      steps,
+    } = req.body;
 
     if (title) recipe.title = title;
     if (description) recipe.description = description;
@@ -241,11 +282,19 @@ export const updateRecipe = async (req, res, next) => {
     if (cookTime) recipe.cookTime = Number(cookTime);
     if (difficulty) recipe.difficulty = difficulty;
     if (servings) recipe.servings = Number(servings);
-    if (req.file) recipe.imageUrl = `/uploads/${req.file.filename}`;
+
+    // Nếu có ảnh mới thì upload lên Cloudinary
+    if (req.file) {
+      const uploadedImage = await uploadToCloudinary(req.file.buffer);
+      recipe.imageUrl = uploadedImage.secure_url;
+    }
 
     if (ingredients) {
       const parsedIngredients =
-        typeof ingredients === 'string' ? JSON.parse(ingredients) : ingredients;
+        typeof ingredients === 'string'
+          ? JSON.parse(ingredients)
+          : ingredients;
+
       recipe.ingredients = parsedIngredients.map((item) => ({
         name: item.name.trim(),
         normalizedName: item.name.trim().toLowerCase(),
@@ -255,7 +304,9 @@ export const updateRecipe = async (req, res, next) => {
     }
 
     if (steps) {
-      const parsedSteps = typeof steps === 'string' ? JSON.parse(steps) : steps;
+      const parsedSteps =
+        typeof steps === 'string' ? JSON.parse(steps) : steps;
+
       recipe.steps = parsedSteps.map((step, index) => ({
         stepNumber: index + 1,
         instruction: step.instruction.trim(),
@@ -263,11 +314,13 @@ export const updateRecipe = async (req, res, next) => {
     }
 
     const updated = await recipe.save();
+
     res.status(200).json(updated);
   } catch (error) {
     next(error);
   }
 };
+
 
 export const deleteRecipe = async (req, res, next) => {
   try {
@@ -293,6 +346,14 @@ export const toggleFavorite = async (req, res, next) => {
   try {
     const recipeId = req.params.id;
     const user = await User.findById(req.user._id);
+
+    if (!user) {
+      return res.status(404).json({ message: 'Không tìm thấy người dùng' });
+    }
+
+    if (!Array.isArray(user.favorites)) {
+      user.favorites = [];
+    }
 
     const isFavorited = user.favorites.some((id) => id.toString() === recipeId);
     if (isFavorited) {
